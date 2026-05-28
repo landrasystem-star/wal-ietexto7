@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Walkie Talkie - CAMBIO AUTO A TEXTO</title>
+    <style>
+        *{user-select:none;-webkit-tap-highlight-color:transparent}
+        body{margin:0;min-height:100vh;background:linear-gradient(135deg,#0a0a0f,#1a1a2e);font-family:'Segoe UI',sans-serif;display:flex;justify-content:center;align-items:center;padding:20px}
+        .container{max-width:550px;width:100%}
+        .walkie{background:#2c2c3e;border-radius:40px;padding:25px;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+        h1{text-align:center;color:#ff6b6b;margin:0;font-size:1.4rem}
+        .subtitle{text-align:center;color:#2ed573;font-size:.7rem;margin-bottom:20px}
+        .ids-panel{background:#0a0a0f;border-radius:15px;padding:12px;margin-bottom:20px}
+        .id-row{display:flex;justify-content:space-between;margin-bottom:8px;font-size:.8rem;flex-wrap:wrap}
+        .id-label{color:#888}
+        .id-value{color:#2ed573;font-family:monospace;font-weight:bold;font-size:1rem}
+        .walkies{display:flex;gap:15px;margin-bottom:20px}
+        .walkie-card{flex:1;text-align:center;padding:15px;background:#1e1e2a;border-radius:20px;cursor:pointer;border:2px solid transparent;transition:all .2s}
+        .walkie-card.selected{border-color:#2ed573;background:#2ed57322}
+        .walkie-num{font-size:1.3rem;font-weight:bold}
+        .walkie-status{font-size:.65rem;margin-top:5px}
+        .walkie-id-peque{font-size:.7rem;color:#2ed573;margin-top:5px;font-weight:bold}
+        .botonera{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+        .botonera button{flex:1;padding:12px;border:none;border-radius:12px;color:white;font-weight:bold;cursor:pointer;transition:transform 0.1s}
+        .botonera button:active{transform:scale(.97)}
+        .reset{background:#ffa502}
+        .modo{background:#2ed573}
+        .limpiar{background:#e74c3c}
+        .auto-status{background:#1e1e2a;border-radius:10px;padding:8px;margin-bottom:10px;font-size:.7rem;text-align:center}
+        .auto-status span{color:#2ed573;font-weight:bold}
+        .ptt-btn{width:160px;height:160px;border-radius:50%;background:radial-gradient(#34495e,#2c3e50);border:4px solid #ecf0f1;cursor:pointer;margin:20px auto;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:1rem;font-weight:bold;color:white;text-align:center}
+        .ptt-btn:active{transform:scale(.96)}
+        .ptt-btn.disabled{opacity:0.5;pointer-events:none}
+        .estado{text-align:center;margin-top:10px;padding:8px;border-radius:10px;font-size:.75rem}
+        .verde{background:#2ed57322;color:#2ed573}
+        .rojo{background:#ff475722;color:#ff4757}
+        .amarillo{background:#ffa50222;color:#ffa502}
+        .info{font-size:.65rem;color:#888;text-align:center;margin-top:15px}
+        .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#2ed573;color:#0a0a0f;padding:8px 16px;border-radius:30px;font-size:.75rem;z-index:1000;font-weight:bold}
+        .chat-area{margin-top:20px;border-top:1px solid #2c2c3e;padding-top:15px}
+        .chat-header{display:flex;gap:10px;margin-bottom:10px}
+        .chat-header button{flex:1;padding:8px;border:none;border-radius:10px;font-weight:bold;cursor:pointer;transition:all .2s}
+        .btn-voz-activo{background:#2ed573;color:white}
+        .btn-texto-activo{background:#ffa502;color:white}
+        .chat-mensajes{background:#0a0a0f;border-radius:15px;padding:10px;height:150px;overflow-y:auto;font-size:.8rem}
+        .mensaje-propio{text-align:right;margin:5px 0;color:#2ed573}
+        .mensaje-otro{text-align:left;margin:5px 0;color:#ffa502}
+        .mensaje-nombre{font-weight:bold;font-size:.7rem}
+        .input-texto{display:flex;gap:8px;margin-top:10px}
+        .input-texto input{flex:1;padding:10px;border-radius:20px;border:none;background:#1e1e2a;color:white}
+        .input-texto button{background:#2ed573;border:none;border-radius:20px;padding:0 15px;color:white;font-weight:bold}
+        .countdown-timer{font-family:monospace;font-size:.8rem;background:#0a0a0f;display:inline-block;padding:2px 6px;border-radius:10px;margin-left:5px}
+        .notificacion-modo{animation:parpadear 1s ease-in-out}
+        @keyframes parpadear{0%,100%{opacity:1}50%{opacity:0.5}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="walkie">
+        <h1>📞 WALKIE <span style="color:#2ed573">TEXTO AUTOMÁTICO</span></h1>
+        <div class="subtitle">💬 Cuando llega un mensaje → Modo texto automático</div>
+
+        <div class="ids-panel">
+            <div class="id-row"><span class="id-label">🎭 Mi ID:</span><span class="id-value" id="miIdPropio">---</span></div>
+            <div class="id-row"><span class="id-label">👥 Llamar a:</span><span class="id-value" id="otroIdPropio">---</span></div>
+        </div>
+
+        <div class="auto-status">
+            🔄 Mantenimiento automático: <span id="autoStatusText">ACTIVO</span><br>
+            ⏱️ Reinicio automático en: <span id="countdownTimer">--:--</span>
+        </div>
+
+        <div class="walkies">
+            <div class="walkie-card selected" id="cardMi"><div class="walkie-num">🎭 YO</div><div class="walkie-status" id="statusMi">Esperando...</div><div class="walkie-id-peque" id="miIdPeque">---</div></div>
+            <div class="walkie-card" id="cardOtro"><div class="walkie-num">👥 OTRO</div><div class="walkie-status" id="statusOtro">Esperando...</div><div class="walkie-id-peque" id="otroIdPeque">---</div></div>
+        </div>
+
+        <div class="botonera">
+            <button id="cambiarBtn" class="reset">🔄 CAMBIAR IDs</button>
+            <button id="modoBtn" class="modo">📻 MODO PTT</button>
+            <button id="limpiarBtn" class="limpiar">🧹 LIMPIAR MANUAL</button>
+        </div>
+
+        <div id="ptt" class="ptt-btn disabled">🎧<br>CONFIGURA<br>TUS IDs</div>
+
+        <div class="chat-area">
+            <div class="chat-header">
+                <button id="btnVoz" class="btn-voz-activo" style="background:#2ed573">🎤 MODO VOZ</button>
+                <button id="btnTexto" style="background:#1e1e2a">💬 MODO TEXTO</button>
+            </div>
+            <div id="panelChat" style="display: none;">
+                <div class="chat-mensajes" id="chatMensajes"><div style="color:#888;text-align:center;">💬 Los mensajes aparecerán aquí</div></div>
+                <div class="input-texto"><input type="text" id="mensajeInput" placeholder="Escribe un mensaje..."><button id="enviarBtn">📨 ENVIAR</button></div>
+            </div>
+        </div>
+
+        <div id="estado" class="estado rojo">⚡ Haz clic en "CAMBIAR IDs" para empezar</div>
+        <div class="info">💡 <strong>NUEVO:</strong> Cuando alguien envía un mensaje, AMBOS cambian automáticamente a modo texto</div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+    let miId = "", idDestino = "", peer = null, stream = null, llamada = null, audio = null, conectado = false, hablando = false, modoPtt = true;
+    let dataConnection = null;
+    let modoActual = "voz";
+    let cambioAutomaticoHabilitado = true; // Control para evitar bucles
+    
+    // Variables para el sistema de auto-mantenimiento
+    let tiempoInactividad = 0;
+    let intervaloInactividad = null;
+    let contadorReconexion = null;
+    let segundosParaReconexion = 60;
+    let ultimaActividad = Date.now();
+    let autoMantenimientoActivo = true;
+    let reconexionProgramada = false;
+    
+    function mostrarToast(msg) { 
+        let toast = document.createElement('div'); 
+        toast.className = 'toast'; 
+        toast.textContent = msg; 
+        document.body.appendChild(toast); 
+        setTimeout(() => toast.remove(), 2500); 
+    }
+    
+    // Función para cambiar a modo texto automáticamente (sin bucle)
+    function cambiarATextoAutomatico(origen) {
+        if (!cambioAutomaticoHabilitado) return;
+        if (modoActual === "texto") return; // Ya está en modo texto
+        
+        cambioAutomaticoHabilitado = false;
+        modoActual = "texto";
+        
+        // Actualizar interfaz
+        document.getElementById('btnVoz').style.background = '#1e1e2a';
+        document.getElementById('btnTexto').style.background = '#ffa502';
+        document.getElementById('ptt').style.display = 'none';
+        document.getElementById('panelChat').style.display = 'block';
+        
+        // Agregar efecto visual
+        const chatArea = document.querySelector('.chat-area');
+        chatArea.classList.add('notificacion-modo');
+        setTimeout(() => chatArea.classList.remove('notificacion-modo'), 1000);
+        
+        mostrarToast(`📱 Mensaje de ${origen} - Cambiando a modo texto automático`);
+        
+        // Si estaba hablando en modo voz, detener
+        if (hablando) {
+            detenerLlamada();
+            hablando = false;
+            const pttDiv = document.getElementById('ptt');
+            if (pttDiv) {
+                pttDiv.style.background = 'radial-gradient(#34495e,#2c3e50)';
+                pttDiv.innerHTML = '🎤<br>MANTÉN PTT';
+            }
+        }
+        
+        setTimeout(() => { cambioAutomaticoHabilitado = true; }, 500);
+        registrarActividad();
+    }
+    
+    // Función para cambiar a modo voz manualmente
+    function cambiarAVozManual() {
+        if (modoActual === "voz") return;
+        
+        modoActual = "voz";
+        document.getElementById('btnVoz').style.background = '#2ed573';
+        document.getElementById('btnTexto').style.background = '#1e1e2a';
+        document.getElementById('ptt').style.display = 'flex';
+        document.getElementById('panelChat').style.display = 'none';
+        
+        mostrarToast(`🎤 Cambiado a modo voz manualmente`);
+        registrarActividad();
+    }
+    
+    function registrarActividad() {
+        ultimaActividad = Date.now();
+        tiempoInactividad = 0;
+        reconexionProgramada = false;
+        document.getElementById('autoStatusText').innerHTML = 'ACTIVO';
+        document.getElementById('autoStatusText').style.color = '#2ed573';
+    }
+    
+    function actualizarContador() {
+        if (!autoMantenimientoActivo || reconexionProgramada) return;
+        
+        const ahora = Date.now();
+        const inactivo = (ahora - ultimaActividad) / 1000;
+        
+        if (inactivo >= segundosParaReconexion && !reconexionProgramada && conectado) {
+            reconexionProgramada = true;
+            document.getElementById('autoStatusText').innerHTML = 'RECONECTANDO...';
+            document.getElementById('autoStatusText').style.color = '#ffa502';
+            mostrarToast('🔄 Inactividad detectada - Reconectando automáticamente...');
+            limpiezaTotalAutomatica();
+        } else if (inactivo < segundosParaReconexion && !reconexionProgramada) {
+            const segundosRestantes = Math.ceil(segundosParaReconexion - inactivo);
+            const minutos = Math.floor(segundosRestantes / 60);
+            const segundos = segundosRestantes % 60;
+            document.getElementById('countdownTimer').innerHTML = `${minutos}:${segundos.toString().padStart(2,'0')}`;
+            
+            if (segundosRestantes <= 10) {
+                document.getElementById('countdownTimer').style.color = '#ff4757';
+                document.getElementById('autoStatusText').style.color = '#ffa502';
+            } else if (segundosRestantes <= 30) {
+                document.getElementById('countdownTimer').style.color = '#ffa502';
+                document.getElementById('autoStatusText').style.color = '#2ed573';
+            } else {
+                document.getElementById('countdownTimer').style.color = '#2ed573';
+                document.getElementById('autoStatusText').style.color = '#2ed573';
+            }
+        }
+    }
+    
+    function limpiezaTotalAutomatica() {
+        if (!autoMantenimientoActivo) return;
+        
+        mostrarToast("🔄 Mantenimiento automático: Reconectando...");
+        
+        const miIdActual = miId;
+        const idDestinoActual = idDestino;
+        
+        if (dataConnection) { try { dataConnection.close(); } catch(e) {} dataConnection = null; }
+        if (llamada) { try { llamada.close(); } catch(e) {} llamada = null; }
+        if (peer) { try { peer.destroy(); } catch(e) {} peer = null; }
+        if (stream) { try { stream.getTracks().forEach(t => { t.stop(); t.enabled = false; }); } catch(e) {} stream = null; }
+        if (audio) { try { audio.pause(); audio.srcObject = null; } catch(e) {} audio = null; }
+        conectado = false; hablando = false;
+        
+        document.getElementById('estado').innerHTML = "🔄 Auto-reconectando...";
+        document.getElementById('estado').className = 'estado amarillo';
+        document.getElementById('ptt').classList.add('disabled');
+        
+        setTimeout(() => { 
+            if (miIdActual && idDestinoActual) {
+                conectarPeer(miIdActual, idDestinoActual);
+                setTimeout(() => {
+                    registrarActividad();
+                    reconexionProgramada = false;
+                    mostrarToast('✅ Auto-reconexión completada');
+                }, 2000);
+            } else {
+                configurarIDs();
+            }
+        }, 1000);
+    }
+    
+    function limpiezaTotal() {
+        autoMantenimientoActivo = false;
+        mostrarToast("🧹 Limpieza manual...");
+        
+        if (dataConnection) { try { dataConnection.close(); } catch(e) {} dataConnection = null; }
+        if (llamada) { try { llamada.close(); } catch(e) {} llamada = null; }
+        if (peer) { try { peer.destroy(); } catch(e) {} peer = null; }
+        if (stream) { try { stream.getTracks().forEach(t => { t.stop(); t.enabled = false; }); } catch(e) {} stream = null; }
+        if (audio) { try { audio.pause(); audio.srcObject = null; } catch(e) {} audio = null; }
+        conectado = false; hablando = false;
+        actualizarUI();
+        document.getElementById('estado').innerHTML = "🧹 Limpiado manualmente. Reconectando...";
+        document.getElementById('estado').className = 'estado amarillo';
+        document.getElementById('ptt').classList.add('disabled');
+        
+        setTimeout(() => { 
+            if (miId && idDestino) conectarPeer(miId, idDestino); 
+            else configurarIDs();
+            setTimeout(() => {
+                autoMantenimientoActivo = true;
+                registrarActividad();
+            }, 1000);
+        }, 1000);
+    }
+    
+    function actualizarUI() {
+        document.getElementById('miIdPropio').innerText = miId || "❌";
+        document.getElementById('otroIdPropio').innerText = idDestino || "❌";
+        document.getElementById('miIdPeque').innerText = miId || "---";
+        document.getElementById('otroIdPeque').innerText = idDestino || "---";
+        if (miId) document.getElementById('statusMi').innerHTML = conectado ? '🟢 Conectado' : '🟡 Conectando...';
+        if (idDestino) document.getElementById('statusOtro').innerHTML = `🎯 ${idDestino}`;
+    }
+    
+    function agregarMensajeChat(remitente, texto, esMio = false) {
+        registrarActividad();
+        
+        // 🔥 NUEVO: Cuando llega un mensaje de OTRO usuario, cambiar automáticamente a modo texto
+        if (!esMio && cambioAutomaticoHabilitado && modoActual !== "texto") {
+            cambiarATextoAutomatico(remitente);
+        }
+        
+        const chatDiv = document.getElementById('chatMensajes');
+        if (chatDiv.children.length === 1 && chatDiv.children[0].innerText.includes("Los mensajes aparecerán aquí")) chatDiv.innerHTML = "";
+        const msgDiv = document.createElement('div');
+        msgDiv.className = esMio ? 'mensaje-propio' : 'mensaje-otro';
+        msgDiv.innerHTML = `<div class="mensaje-nombre">${remitente}:</div><div>${texto}</div>`;
+        chatDiv.appendChild(msgDiv);
+        chatDiv.scrollTop = chatDiv.scrollHeight;
+    }
+    
+    function establecerConexionDatos() {
+        if (!peer || !idDestino) return;
+        if (dataConnection && dataConnection.open) return;
+        
+        dataConnection = peer.connect(idDestino, { reliable: true, serialization: 'json' });
+        
+        dataConnection.on('open', () => {
+            console.log('✅ DataConnection abierta con', idDestino);
+            mostrarToast('📡 Canal de mensajes listo');
+            dataConnection.send({ type: 'handshake', desde: miId });
+            registrarActividad();
+        });
+        
+        dataConnection.on('data', (data) => {
+            console.log('Data recibida:', data);
+            if (data.type === 'texto') {
+                agregarMensajeChat(data.desde, data.texto, false);
+                mostrarToast(`📨 Mensaje de ${data.desde}`);
+                registrarActividad();
+            } else if (data.type === 'cambioModo') {
+                // Recibir solicitud de cambio de modo (por si se necesita en el futuro)
+                if (data.modo === 'texto' && modoActual !== 'texto') {
+                    cambiarATextoAutomatico(data.desde);
+                }
+            }
+        });
+        
+        dataConnection.on('error', (err) => { console.error('DataConnection error:', err); setTimeout(() => establecerConexionDatos(), 3000); });
+        dataConnection.on('close', () => { dataConnection = null; setTimeout(() => establecerConexionDatos(), 2000); });
+    }
+    
+    function enviarMensajeTexto() {
+        const input = document.getElementById('mensajeInput');
+        const texto = input.value.trim();
+        if (!texto) { mostrarToast('📝 Escribe un mensaje'); return; }
+        if (!idDestino) { mostrarToast('⚠️ Configura destinatario'); return; }
+        
+        registrarActividad();
+        
+        // 🔥 Cuando YO envío un mensaje, también cambio a modo texto si no lo está
+        if (modoActual !== "texto") {
+            cambiarATextoAutomatico("Yo");
+        }
+        
+        if (dataConnection && dataConnection.open) {
+            dataConnection.send({ type: 'texto', desde: miId, texto: texto });
+            agregarMensajeChat(miId, texto, true);
+            input.value = '';
+            mostrarToast(`📨 Enviado a ${idDestino}`);
+        } else {
+            mostrarToast('🔄 Estableciendo canal...');
+            establecerConexionDatos();
+            setTimeout(() => {
+                if (dataConnection && dataConnection.open) {
+                    dataConnection.send({ type: 'texto', desde: miId, texto: texto });
+                    agregarMensajeChat(miId, texto, true);
+                    input.value = '';
+                    mostrarToast(`📨 Enviado a ${idDestino}`);
+                } else {
+                    mostrarToast('❌ Canal no disponible, reintenta');
+                }
+            }, 1500);
+        }
+    }
+    
+    function conectarPeer(miID, otroID) {
+        if (peer) { try { peer.destroy(); } catch(e) {} peer = null; }
+        miId = miID; idDestino = otroID; conectado = false; actualizarUI();
+        mostrarToast(`🔌 Conectando como "${miId}"...`);
+        
+        const iceConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' }], iceCandidatePoolSize: 10 };
+        
+        peer = new Peer(miId, { host: '0.peerjs.com', port: 443, secure: true, config: iceConfig });
+        
+        peer.on('open', (id) => {
+            conectado = true;
+            document.getElementById('estado').innerHTML = `✅ Conectado como "${miId}"`;
+            document.getElementById('estado').className = 'estado verde';
+            document.getElementById('ptt').classList.remove('disabled');
+            mostrarToast(`✅ Conectado como "${miId}"!`);
+            actualizarUI();
+            establecerConexionDatos();
+            registrarActividad();
+        });
+        
+        peer.on('connection', (conn) => {
+            console.log('Conexión entrante de', conn.peer);
+            if (dataConnection) { try { dataConnection.close(); } catch(e) {} }
+            dataConnection = conn;
+            dataConnection.on('open', () => { console.log('DataConnection entrante abierta'); dataConnection.send({ type: 'handshake', desde: miId }); registrarActividad(); });
+            dataConnection.on('data', (data) => { 
+                if (data.type === 'texto') { 
+                    agregarMensajeChat(data.desde, data.texto, false); 
+                    mostrarToast(`📨 Mensaje de ${data.desde}`); 
+                    registrarActividad();
+                } 
+            });
+        });
+        
+        peer.on('call', (call) => { if (stream) { call.answer(stream); call.on('stream', (s) => { if (audio) { audio.pause(); audio.srcObject = null; } audio = new Audio(); audio.srcObject = s; audio.autoplay = true; }); } });
+        peer.on('error', (err) => { if (err.type === 'unavailable-id') mostrarToast(`❌ "${miId}" ya está ocupado`); });
+        peer.on('disconnected', () => { conectado = false; mostrarToast('⚠️ Desconectado. Auto-reconectando...'); });
+    }
+    
+    async function iniciarLlamada() {
+        if (!stream) { try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.getAudioTracks().forEach(t => t.enabled = false); } catch(e) { mostrarToast('🎤 Permite el micrófono'); return false; } }
+        stream.getAudioTracks().forEach(t => t.enabled = true);
+        if (llamada) llamada.close();
+        llamada = peer.call(idDestino, stream);
+        registrarActividad();
+        return true;
+    }
+    
+    function detenerLlamada() { if (stream) stream.getAudioTracks().forEach(t => t.enabled = false); if (llamada) { llamada.close(); llamada = null; } }
+    
+    function configurarIDs() {
+        autoMantenimientoActivo = false;
+        let nuevoMi = prompt("🎭 Tu ID:", miId || "user" + Math.floor(Math.random()*1000));
+        if (!nuevoMi) { autoMantenimientoActivo = true; return; }
+        let nuevoOtro = prompt("👥 ID del otro:", idDestino || "friend" + Math.floor(Math.random()*1000));
+        if (!nuevoOtro) { autoMantenimientoActivo = true; return; }
+        if (nuevoMi.trim() === nuevoOtro.trim()) { mostrarToast("⚠️ IDs diferentes"); autoMantenimientoActivo = true; return; }
+        conectarPeer(nuevoMi.trim(), nuevoOtro.trim());
+        setTimeout(() => { autoMantenimientoActivo = true; registrarActividad(); }, 1000);
+    }
+    
+    function toggleModo() {
+        if (modoActual === "voz") {
+            cambiarAVozManual();
+        } else {
+            // Si está en modo texto y quiere volver a voz
+            modoActual = "voz";
+            document.getElementById('btnVoz').style.background = '#2ed573';
+            document.getElementById('btnTexto').style.background = '#1e1e2a';
+            document.getElementById('ptt').style.display = 'flex';
+            document.getElementById('panelChat').style.display = 'none';
+            mostrarToast(`🎤 Cambiado a modo voz`);
+        }
+        registrarActividad();
+    }
+    
+    function cambiarModo(modo) {
+        if (modo === 'voz') {
+            cambiarAVozManual();
+        } else {
+            if (modoActual !== 'texto') {
+                cambioAutomaticoHabilitado = false;
+                modoActual = 'texto';
+                document.getElementById('btnVoz').style.background = '#1e1e2a';
+                document.getElementById('btnTexto').style.background = '#ffa502';
+                document.getElementById('ptt').style.display = 'none';
+                document.getElementById('panelChat').style.display = 'block';
+                setTimeout(() => { cambioAutomaticoHabilitado = true; }, 500);
+                mostrarToast(`💬 Cambiado a modo texto manualmente`);
+            }
+        }
+        registrarActividad();
+    }
+    
+    // Event listeners
+    document.getElementById('cambiarBtn').onclick = configurarIDs;
+    document.getElementById('modoBtn').onclick = toggleModo;
+    document.getElementById('limpiarBtn').onclick = limpiezaTotal;
+    document.getElementById('enviarBtn').onclick = enviarMensajeTexto;
+    document.getElementById('mensajeInput').onkeypress = (e) => { if (e.key === 'Enter') enviarMensajeTexto(); };
+    document.getElementById('btnVoz').onclick = () => cambiarModo('voz');
+    document.getElementById('btnTexto').onclick = () => cambiarModo('texto');
+    
+    const ptt = document.getElementById('ptt');
+    ptt.onmousedown = async () => { if (!modoPtt || !conectado) return; if (!hablando && await iniciarLlamada()) { hablando = true; ptt.style.background = 'radial-gradient(#ff4757,#c0392b)'; ptt.innerHTML = '🎤<br>HABLANDO'; registrarActividad(); } };
+    ptt.onmouseup = () => { if (!modoPtt) return; if (hablando) { detenerLlamada(); hablando = false; ptt.style.background = 'radial-gradient(#34495e,#2c3e50)'; ptt.innerHTML = '🎤<br>MANTÉN PTT'; registrarActividad(); } };
+    ptt.ontouchstart = (e) => { e.preventDefault(); ptt.onmousedown(); };
+    ptt.ontouchend = (e) => { e.preventDefault(); ptt.onmouseup(); };
+    
+    function iniciarMonitoreoInactividad() {
+        intervaloInactividad = setInterval(() => {
+            actualizarContador();
+        }, 1000);
+    }
+    
+    function capturarActividadGlobal() {
+        const elementos = ['click', 'touchstart', 'mousedown', 'keypress', 'keydown'];
+        elementos.forEach(evento => {
+            document.body.addEventListener(evento, registrarActividad, true);
+        });
+        const chatInput = document.getElementById('mensajeInput');
+        if (chatInput) {
+            chatInput.addEventListener('focus', registrarActividad);
+            chatInput.addEventListener('input', registrarActividad);
+        }
+    }
+    
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { stream = s; stream.getAudioTracks().forEach(t => t.enabled = false); }).catch(() => {});
+    
+    iniciarMonitoreoInactividad();
+    capturarActividadGlobal();
+    registrarActividad();
+    
+    setTimeout(configurarIDs, 500);
+</script>
+</body>
+</html>
